@@ -1,0 +1,49 @@
+[package]
+name = "crux-runtime"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "crux_runtime"
+path = "src/lib.rs"
+
+[dependencies]
+
+futures = "0.3.30"
+crux-apis = { path = "../crux-apis" }
+crux-events = { path = "../crux-events" }
+crux-code-model = { path = "../crux-code-model" }
+crux-common-payloads = { path = "../crux-common-payloads" }
+crux-core = { path = "../crux-core" }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+thiserror = "1.0.61"
+tracing = { workspace = true }
+tracing-subscriber = "0.3.18"
+uuid = { workspace = true, features = ["v4", "serde"] }
+chrono = { workspace = true }
+clap = { version = "4.5.4", features = ["derive"] }
+async-trait = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
+sha2 = "0.10.8"
+walkdir = "2.5.0"
+glob = "0.3.1"
+
+# For model management
+libloading = "0.8.3"
+
+# For memory/state management
+sled = "0.34.7"
+
+# For configuration
+config = "0.14.0"
+tempfile = "3.10.1"
+
+# Optional manifold engine integration
+crux-manifold-engine = { path = "../crux-manifold-engine", optional = true }
+
+[features]
+default = []
+manifold-engine = ["crux-manifold-engine"]

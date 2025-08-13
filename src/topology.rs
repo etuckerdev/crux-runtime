@@ -1,7 +1,6 @@
 use crux_apis::MindError;
 
 /// Topology module - Handles different execution patterns and routing strategies
-
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -60,8 +59,8 @@ impl TopologyContext {
             execution_id: Uuid::new_v4(),
             iteration_count: 0,
             max_iterations: match topology {
-                Topology::Torus => 10, // Allow iterative refinement
-                Topology::Mobius => 5, // Creative exploration
+                Topology::Torus => 10,   // Allow iterative refinement
+                Topology::Mobius => 5,   // Creative exploration
                 Topology::Cylinder => 1, // Linear execution
             },
             convergence_threshold: None,
@@ -116,27 +115,36 @@ impl TopologyRouter {
         router
     }
 
-    pub fn register_strategy(&mut self, topology: Topology, strategy: Box<dyn TopologyStrategy + Send + Sync>) {
+    pub fn register_strategy(
+        &mut self,
+        topology: Topology,
+        strategy: Box<dyn TopologyStrategy + Send + Sync>,
+    ) {
         self.strategies.insert(topology, strategy);
     }
 
-    pub fn get_strategy(&self, topology: &Topology) -> Result<&(dyn TopologyStrategy + Send + Sync), MindError> {
+    pub fn get_strategy(
+        &self,
+        topology: &Topology,
+    ) -> Result<&(dyn TopologyStrategy + Send + Sync), MindError> {
         self.strategies
             .get(topology)
             .map(|s| s.as_ref())
-            .ok_or_else(|| MindError::Unexpected(format!("No strategy registered for topology: {}", topology)))
+            .ok_or_else(|| {
+                MindError::Unexpected(format!("No strategy registered for topology: {}", topology))
+            })
     }
 
     /// Suggest optimal topology for a given task type
     pub fn suggest_topology(&self, task_type: &str, complexity: TaskComplexity) -> Topology {
         match (task_type, complexity) {
             ("narrative_generation", TaskComplexity::High) => Topology::Mobius, // Creative
-            ("code_analysis", _) => Topology::Cylinder, // Linear analysis
-            ("iterative_refinement", _) => Topology::Torus, // Iterative
-            ("creative_writing", _) => Topology::Mobius, // Non-linear
-            ("data_processing", TaskComplexity::Low) => Topology::Cylinder, // Straightforward
+            ("code_analysis", _) => Topology::Cylinder,                         // Linear analysis
+            ("iterative_refinement", _) => Topology::Torus,                     // Iterative
+            ("creative_writing", _) => Topology::Mobius,                        // Non-linear
+            ("data_processing", TaskComplexity::Low) => Topology::Cylinder,     // Straightforward
             (_, TaskComplexity::High) => Topology::Torus, // Complex tasks benefit from iteration
-            _ => Topology::Cylinder, // Default to linear
+            _ => Topology::Cylinder,                      // Default to linear
         }
     }
 }
@@ -158,13 +166,25 @@ pub enum TaskComplexity {
 /// Strategy trait for topology-specific execution patterns
 pub trait TopologyStrategy: std::fmt::Debug {
     /// Execute a task using this topology's pattern
-    fn execute(&self, context: &mut TopologyContext, task: &dyn TopologyTask) -> Result<serde_json::Value, MindError>;
+    fn execute(
+        &self,
+        context: &mut TopologyContext,
+        task: &dyn TopologyTask,
+    ) -> Result<serde_json::Value, MindError>;
 
     /// Check if execution should continue (for iterative topologies)
-    fn should_continue(&self, context: &TopologyContext, previous_results: &[serde_json::Value]) -> bool;
+    fn should_continue(
+        &self,
+        context: &TopologyContext,
+        previous_results: &[serde_json::Value],
+    ) -> bool;
 
     /// Post-process results based on topology characteristics
-    fn post_process(&self, context: &TopologyContext, results: Vec<serde_json::Value>) -> Result<serde_json::Value, MindError>;
+    fn post_process(
+        &self,
+        context: &TopologyContext,
+        results: Vec<serde_json::Value>,
+    ) -> Result<serde_json::Value, MindError>;
 }
 
 /// Task that can be executed within a topology
@@ -178,21 +198,26 @@ pub trait TopologyTask: std::fmt::Debug {
 pub struct TorusStrategy;
 
 impl TopologyStrategy for TorusStrategy {
-    fn execute(&self, context: &mut TopologyContext, task: &dyn TopologyTask) -> Result<serde_json::Value, MindError> {
+    fn execute(
+        &self,
+        context: &mut TopologyContext,
+        task: &dyn TopologyTask,
+    ) -> Result<serde_json::Value, MindError> {
         let mut results = Vec::new();
-        let mut current_input = context.get_metadata("input")
+        let mut current_input = context
+            .get_metadata("input")
             .cloned()
             .unwrap_or(serde_json::Value::Null);
 
         while context.should_continue() {
             let result = task.execute(&current_input)?;
-            
+
             // In torus topology, output feeds back as input for refinement
             current_input = result.clone();
             results.push(result);
-            
+
             context.increment_iteration();
-            
+
             if !self.should_continue(context, &results) {
                 break;
             }
@@ -201,7 +226,11 @@ impl TopologyStrategy for TorusStrategy {
         self.post_process(context, results)
     }
 
-    fn should_continue(&self, context: &TopologyContext, previous_results: &[serde_json::Value]) -> bool {
+    fn should_continue(
+        &self,
+        context: &TopologyContext,
+        previous_results: &[serde_json::Value],
+    ) -> bool {
         if !context.should_continue() {
             return false;
         }
@@ -211,7 +240,7 @@ impl TopologyStrategy for TorusStrategy {
                 // Simple convergence check - could be more sophisticated
                 let current = &previous_results[previous_results.len() - 1];
                 let previous = &previous_results[previous_results.len() - 2];
-                
+
                 // For now, just check if they're identical (perfect convergence)
                 return current != previous;
             }
@@ -220,9 +249,16 @@ impl TopologyStrategy for TorusStrategy {
         true
     }
 
-    fn post_process(&self, _context: &TopologyContext, results: Vec<serde_json::Value>) -> Result<serde_json::Value, MindError> {
+    fn post_process(
+        &self,
+        _context: &TopologyContext,
+        results: Vec<serde_json::Value>,
+    ) -> Result<serde_json::Value, MindError> {
         // Return the final refined result
-        Ok(results.into_iter().next_back().unwrap_or(serde_json::Value::Null))
+        Ok(results
+            .into_iter()
+            .next_back()
+            .unwrap_or(serde_json::Value::Null))
     }
 }
 
@@ -231,29 +267,43 @@ impl TopologyStrategy for TorusStrategy {
 pub struct MobiusStrategy;
 
 impl TopologyStrategy for MobiusStrategy {
-    fn execute(&self, context: &mut TopologyContext, task: &dyn TopologyTask) -> Result<serde_json::Value, MindError> {
+    fn execute(
+        &self,
+        context: &mut TopologyContext,
+        task: &dyn TopologyTask,
+    ) -> Result<serde_json::Value, MindError> {
         let mut results = Vec::new();
-        let base_input = context.get_metadata("input")
+        let base_input = context
+            .get_metadata("input")
             .cloned()
             .unwrap_or(serde_json::Value::Null);
 
         while context.should_continue() {
             // In Möbius topology, we explore different "perspectives" of the same input
-            let perspective_input = self.apply_perspective_transform(context.iteration_count, &base_input);
+            let perspective_input =
+                self.apply_perspective_transform(context.iteration_count, &base_input);
             let result = task.execute(&perspective_input)?;
             results.push(result);
-            
+
             context.increment_iteration();
         }
 
         self.post_process(context, results)
     }
 
-    fn should_continue(&self, context: &TopologyContext, _previous_results: &[serde_json::Value]) -> bool {
+    fn should_continue(
+        &self,
+        context: &TopologyContext,
+        _previous_results: &[serde_json::Value],
+    ) -> bool {
         context.should_continue()
     }
 
-    fn post_process(&self, _context: &TopologyContext, results: Vec<serde_json::Value>) -> Result<serde_json::Value, MindError> {
+    fn post_process(
+        &self,
+        _context: &TopologyContext,
+        results: Vec<serde_json::Value>,
+    ) -> Result<serde_json::Value, MindError> {
         // Combine multiple perspectives into a unified result
         Ok(serde_json::json!({
             "perspectives": results,
@@ -263,10 +313,14 @@ impl TopologyStrategy for MobiusStrategy {
 }
 
 impl MobiusStrategy {
-    fn apply_perspective_transform(&self, iteration: usize, input: &serde_json::Value) -> serde_json::Value {
+    fn apply_perspective_transform(
+        &self,
+        iteration: usize,
+        input: &serde_json::Value,
+    ) -> serde_json::Value {
         // Apply different creative "twists" to the input based on iteration
         let mut transformed = input.clone();
-        
+
         if let serde_json::Value::Object(ref mut obj) = transformed {
             obj.insert(
                 "perspective_hint".to_string(),
@@ -274,7 +328,7 @@ impl MobiusStrategy {
                     0 => "approach_creatively".to_string(),
                     1 => "challenge_assumptions".to_string(),
                     _ => "explore_unconventional".to_string(),
-                })
+                }),
             );
         }
 
@@ -287,22 +341,35 @@ impl MobiusStrategy {
 pub struct CylinderStrategy;
 
 impl TopologyStrategy for CylinderStrategy {
-    fn execute(&self, context: &mut TopologyContext, task: &dyn TopologyTask) -> Result<serde_json::Value, MindError> {
-        let input = context.get_metadata("input")
+    fn execute(
+        &self,
+        context: &mut TopologyContext,
+        task: &dyn TopologyTask,
+    ) -> Result<serde_json::Value, MindError> {
+        let input = context
+            .get_metadata("input")
             .cloned()
             .unwrap_or(serde_json::Value::Null);
-        
+
         let result = task.execute(&input)?;
         context.increment_iteration();
-        
+
         Ok(result)
     }
 
-    fn should_continue(&self, _context: &TopologyContext, _previous_results: &[serde_json::Value]) -> bool {
+    fn should_continue(
+        &self,
+        _context: &TopologyContext,
+        _previous_results: &[serde_json::Value],
+    ) -> bool {
         false // Cylinder is always single-pass
     }
 
-    fn post_process(&self, _context: &TopologyContext, mut results: Vec<serde_json::Value>) -> Result<serde_json::Value, MindError> {
+    fn post_process(
+        &self,
+        _context: &TopologyContext,
+        mut results: Vec<serde_json::Value>,
+    ) -> Result<serde_json::Value, MindError> {
         Ok(results.pop().unwrap_or(serde_json::Value::Null))
     }
 }
@@ -330,7 +397,7 @@ mod tests {
         fn execute(&self, input: &serde_json::Value) -> Result<serde_json::Value, MindError> {
             let mut count = self.counter.borrow_mut();
             *count += 1;
-            
+
             Ok(serde_json::json!({
                 "task": self.name,
                 "execution_count": *count,
@@ -355,17 +422,17 @@ mod tests {
     #[test]
     fn test_topology_suggestions() {
         let router = TopologyRouter::new();
-        
+
         assert_eq!(
             router.suggest_topology("narrative_generation", TaskComplexity::High),
             Topology::Mobius
         );
-        
+
         assert_eq!(
             router.suggest_topology("code_analysis", TaskComplexity::Low),
             Topology::Cylinder
         );
-        
+
         assert_eq!(
             router.suggest_topology("iterative_refinement", TaskComplexity::Medium),
             Topology::Torus
@@ -380,7 +447,7 @@ mod tests {
         context.set_metadata("input".to_string(), serde_json::json!({"test": "data"}));
 
         let result = strategy.execute(&mut context, &task).unwrap();
-        
+
         assert_eq!(context.iteration_count, 1);
         assert_eq!(result["task"], "test");
         assert_eq!(result["execution_count"], 1);

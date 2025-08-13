@@ -5,7 +5,7 @@ use std::sync::Arc;
 use tokio::sync::Mutex;
 use warp::Filter;
 
-use crate::interactive_chat::{InteractiveChatInterface, ChatMessage};
+use crate::interactive_chat::{ChatMessage, InteractiveChatInterface};
 
 /// Request body for chat API
 #[derive(Debug, Deserialize)]
@@ -80,12 +80,10 @@ pub async fn start_web_server(port: u16) -> Result<()> {
         .allow_methods(vec!["GET", "POST", "OPTIONS"]);
 
     // Static files route
-    let static_files = warp::path("static")
-        .and(warp::fs::dir("./crux-runtime/src/web"));
+    let static_files = warp::path("static").and(warp::fs::dir("./crux-runtime/src/web"));
 
     // Root route serves the main page
-    let root = warp::path::end()
-        .and(warp::fs::file("./crux-runtime/src/web/index.html"));
+    let root = warp::path::end().and(warp::fs::file("./crux-runtime/src/web/index.html"));
 
     // API routes
     let api = warp::path("api");
@@ -148,23 +146,24 @@ pub async fn start_web_server(port: u16) -> Result<()> {
         .or(status_route)
         .with(cors);
 
-    println!("🌐 CRUX Web Interface starting on http://localhost:{}", port);
+    println!(
+        "🌐 CRUX Web Interface starting on http://localhost:{}",
+        port
+    );
     println!("📖 Open your browser to start chatting with CRUX!");
 
-    warp::serve(routes)
-        .run(([127, 0, 0, 1], port))
-        .await;
+    warp::serve(routes).run(([127, 0, 0, 1], port)).await;
 
     Ok(())
 }
 
 /// Handle chat messages
 async fn handle_chat(
-    state: Arc<WebServerState>, 
-    req: ChatRequest
+    state: Arc<WebServerState>,
+    req: ChatRequest,
 ) -> Result<impl warp::Reply, Infallible> {
     let mut chat_interface = state.chat_interface.lock().await;
-    
+
     // Process the message
     match process_chat_message(&mut chat_interface, &req.message, req.manifold.as_deref()).await {
         Ok(response) => Ok(warp::reply::json(&response)),
@@ -210,7 +209,7 @@ async fn process_chat_message(
         manifold_used: None,
         reasoning_trace: None,
     };
-    
+
     let assistant_message = crate::interactive_chat::ChatMessage {
         role: "assistant".to_string(),
         content: response.clone(),

@@ -1,15 +1,15 @@
 //! Mind module - Handles .mind manifest loading, validation, and execution
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use std::any::Any;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use uuid::Uuid;
-use chrono::{DateTime, Utc};
 use std::sync::Arc;
-use std::any::Any;
+use uuid::Uuid;
 
 use crate::topology::Topology;
-use crux_apis::{Mind, MindResult, MindOutput, MindError, Context, Voice};
+use crux_apis::{Context, Mind, MindError, MindOutput, MindResult, Voice};
 
 // Re-export TraceStep from crux_apis for use in this module
 pub use crux_apis::models::TraceStep;
@@ -52,7 +52,7 @@ pub struct MindManifest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MindTool {
     pub name: String,
-    pub input: serde_json::Value, // JSON Schema
+    pub input: serde_json::Value,  // JSON Schema
     pub output: serde_json::Value, // JSON Schema
 }
 
@@ -79,12 +79,17 @@ impl MindStruct {
     /// Load a mind from a manifest file
     pub async fn load_from_file<P: AsRef<Path>>(manifest_path: P) -> Result<Self> {
         let path = manifest_path.as_ref().to_path_buf();
-        let content = tokio::fs::read_to_string(&path).await
-            .map_err(|e| MindError::MindLoad(format!("Failed to read manifest file {}: {}", path.display(), e)))?;
-        
+        let content = tokio::fs::read_to_string(&path).await.map_err(|e| {
+            MindError::MindLoad(format!(
+                "Failed to read manifest file {}: {}",
+                path.display(),
+                e
+            ))
+        })?;
+
         let manifest: MindManifest = serde_json::from_str(&content)
             .map_err(|e| MindError::MindLoad(format!("Failed to parse manifest JSON: {}", e)))?;
-        
+
         // Validate the manifest
         Self::validate_manifest(&manifest)?;
 
@@ -100,27 +105,37 @@ impl MindStruct {
     pub async fn load_from_directory<P: AsRef<Path>>(dir_path: P) -> Result<Self> {
         let dir = dir_path.as_ref();
         let mut mind_files = Vec::new();
-        let mut read_dir = tokio::fs::read_dir(dir).await
-            .map_err(|e| MindError::MindLoad(format!("Failed to read directory {}: {}", dir.display(), e)))?;
+        let mut read_dir = tokio::fs::read_dir(dir).await.map_err(|e| {
+            MindError::MindLoad(format!("Failed to read directory {}: {}", dir.display(), e))
+        })?;
 
-        while let Some(entry) = read_dir.next_entry().await
-            .map_err(|e| MindError::MindLoad(format!("Failed to enumerate directory: {}", e)))? {
+        while let Some(entry) = read_dir
+            .next_entry()
+            .await
+            .map_err(|e| MindError::MindLoad(format!("Failed to enumerate directory: {}", e)))?
+        {
             mind_files.push(entry);
         }
 
         let manifest_file = mind_files
             .into_iter()
             .find(|entry| {
-                entry.path().extension()
+                entry
+                    .path()
+                    .extension()
                     .and_then(|ext| ext.to_str())
                     .map(|ext| ext == "json")
-                    .unwrap_or(false) &&
-                entry.path().file_stem()
-                    .and_then(|stem| stem.to_str())
-                    .map(|stem| stem.ends_with(".mind"))
                     .unwrap_or(false)
+                    && entry
+                        .path()
+                        .file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .map(|stem| stem.ends_with(".mind"))
+                        .unwrap_or(false)
             })
-            .ok_or_else(|| MindError::MindLoad(format!("No .mind.json file found in {}", dir.display())))?;
+            .ok_or_else(|| {
+                MindError::MindLoad(format!("No .mind.json file found in {}", dir.display()))
+            })?;
 
         Self::load_from_file(manifest_file.path()).await
     }
@@ -129,33 +144,47 @@ impl MindStruct {
     fn validate_manifest(manifest: &MindManifest) -> Result<()> {
         // Basic validation
         if manifest.name.is_empty() {
-            return Err(MindError::SchemaValidation("Mind name cannot be empty".to_string()));
+            return Err(MindError::SchemaValidation(
+                "Mind name cannot be empty".to_string(),
+            ));
         }
 
         if manifest.tool.name.is_empty() {
-            return Err(MindError::SchemaValidation("Tool name cannot be empty".to_string()));
+            return Err(MindError::SchemaValidation(
+                "Tool name cannot be empty".to_string(),
+            ));
         }
 
         if manifest.topology.is_empty() {
-            return Err(MindError::SchemaValidation("Mind must declare at least one topology".to_string()));
+            return Err(MindError::SchemaValidation(
+                "Mind must declare at least one topology".to_string(),
+            ));
         }
 
         // Validate JSON schemas are valid JSON
         if !manifest.tool.input.is_object() {
-            return Err(MindError::SchemaValidation("Tool input schema must be a JSON object".to_string()));
+            return Err(MindError::SchemaValidation(
+                "Tool input schema must be a JSON object".to_string(),
+            ));
         }
 
         if !manifest.tool.output.is_object() {
-            return Err(MindError::SchemaValidation("Tool output schema must be a JSON object".to_string()));
+            return Err(MindError::SchemaValidation(
+                "Tool output schema must be a JSON object".to_string(),
+            ));
         }
 
         // Validate cog dependencies
         for dep in &manifest.cogs_dependencies {
             if dep.name.is_empty() {
-                return Err(MindError::SchemaValidation("Cog dependency name cannot be empty".to_string()));
+                return Err(MindError::SchemaValidation(
+                    "Cog dependency name cannot be empty".to_string(),
+                ));
             }
             if dep.version.is_empty() {
-                return Err(MindError::SchemaValidation("Cog dependency version cannot be empty".to_string()));
+                return Err(MindError::SchemaValidation(
+                    "Cog dependency version cannot be empty".to_string(),
+                ));
             }
         }
 
@@ -197,21 +226,21 @@ impl Mind<PluginType> for MindStruct {
 
     async fn run(&mut self, context: &mut Context<PluginType>) -> MindResult<MindOutput> {
         tracing::info!("Executing mind: {}", self.manifest.name);
-        
+
         // Get input from context using core patterns
-        let input = context.get_query()
+        let input = context
+            .get_query()
             .ok_or_else(|| MindError::InputParsing("Missing query in context".to_string()))?;
-        
+
         tracing::debug!("Mind {} received input: {}", self.manifest.name, input);
-        
+
         // Basic mind execution - this can be enhanced based on mind type
         let result = match self.manifest.tool.name.as_str() {
-            "echo" => {
-                Ok(MindOutput::Text(format!("Echo: {}", input)))
-            },
-            "analyze" => {
-                Ok(MindOutput::Text(format!("Analysis of '{}': Processing complete", input)))
-            },
+            "echo" => Ok(MindOutput::Text(format!("Echo: {}", input))),
+            "analyze" => Ok(MindOutput::Text(format!(
+                "Analysis of '{}': Processing complete",
+                input
+            ))),
             _ => {
                 // Default behavior for unknown tools
                 Ok(MindOutput::Text(format!(
@@ -220,15 +249,16 @@ impl Mind<PluginType> for MindStruct {
                 )))
             }
         };
-        
+
         // Add trace step for execution
         let trace_step = TraceStep::new(
             format!("{}_execution", self.manifest.name),
-            self.manifest.name.clone()
-        ).complete_success(0); // Duration will be set by executor
-        
+            self.manifest.name.clone(),
+        )
+        .complete_success(0); // Duration will be set by executor
+
         context.add_trace_step(trace_step);
-        
+
         result
     }
 
@@ -276,15 +306,25 @@ impl MindRegistry {
     /// Load all minds from a directory
     pub async fn load_from_directory<P: AsRef<Path>>(&mut self, minds_dir: P) -> Result<usize> {
         let dir = minds_dir.as_ref();
-        let mut entries = tokio::fs::read_dir(dir).await
-            .map_err(|e| MindError::MindLoad(format!("Failed to read minds directory {}: {}", dir.display(), e)))?;
+        let mut entries = tokio::fs::read_dir(dir).await.map_err(|e| {
+            MindError::MindLoad(format!(
+                "Failed to read minds directory {}: {}",
+                dir.display(),
+                e
+            ))
+        })?;
         let mut loaded_count = 0;
 
-        while let Some(entry) = entries.next_entry().await
-            .map_err(|e| MindError::MindLoad(format!("Failed to read directory entry: {}", e)))? {
-            let file_type = entry.file_type().await
+        while let Some(entry) = entries
+            .next_entry()
+            .await
+            .map_err(|e| MindError::MindLoad(format!("Failed to read directory entry: {}", e)))?
+        {
+            let file_type = entry
+                .file_type()
+                .await
                 .map_err(|e| MindError::MindLoad(format!("Failed to get file type: {}", e)))?;
-            
+
             if file_type.is_dir() {
                 // Try to load from subdirectory
                 match MindStruct::load_from_directory(entry.path()).await {
@@ -294,7 +334,11 @@ impl MindRegistry {
                         loaded_count += 1;
                     }
                     Err(e) => {
-                        tracing::warn!("Failed to load mind from {}: {}", entry.path().display(), e);
+                        tracing::warn!(
+                            "Failed to load mind from {}: {}",
+                            entry.path().display(),
+                            e
+                        );
                     }
                 }
             }
@@ -305,31 +349,53 @@ impl MindRegistry {
     }
 
     /// Discover minds in a directory without loading manifests
-    pub async fn discover_minds_in_directory<P: AsRef<Path>>(&self, minds_dir: P) -> Result<HashMap<String, PathBuf>> {
+    pub async fn discover_minds_in_directory<P: AsRef<Path>>(
+        &self,
+        minds_dir: P,
+    ) -> Result<HashMap<String, PathBuf>> {
         let dir = minds_dir.as_ref();
-        let mut entries = tokio::fs::read_dir(dir).await
-            .map_err(|e| MindError::MindLoad(format!("Failed to read minds directory {}: {}", dir.display(), e)))?;
+        let mut entries = tokio::fs::read_dir(dir).await.map_err(|e| {
+            MindError::MindLoad(format!(
+                "Failed to read minds directory {}: {}",
+                dir.display(),
+                e
+            ))
+        })?;
 
         let mut mind_map = HashMap::new();
 
-        while let Some(entry) = entries.next_entry().await
-            .map_err(|e| MindError::MindLoad(format!("Failed to read directory entry: {}", e)))? {
-
-            let file_type = entry.file_type().await
+        while let Some(entry) = entries
+            .next_entry()
+            .await
+            .map_err(|e| MindError::MindLoad(format!("Failed to read directory entry: {}", e)))?
+        {
+            let file_type = entry
+                .file_type()
+                .await
                 .map_err(|e| MindError::MindLoad(format!("Failed to get file type: {}", e)))?;
 
             if file_type.is_dir() {
                 let mind_dir = entry.path();
                 // Look for a .mind.json file in the directory
                 let mut mind_manifest_path = None;
-                let mut dir_entries = tokio::fs::read_dir(&mind_dir).await
-                    .map_err(|e| MindError::MindLoad(format!("Failed to read mind directory {}: {}", mind_dir.display(), e)))?;
-                
-                while let Some(dir_entry) = dir_entries.next_entry().await
-                    .map_err(|e| MindError::MindLoad(format!("Failed to read mind directory entry: {}", e)))? {
+                let mut dir_entries = tokio::fs::read_dir(&mind_dir).await.map_err(|e| {
+                    MindError::MindLoad(format!(
+                        "Failed to read mind directory {}: {}",
+                        mind_dir.display(),
+                        e
+                    ))
+                })?;
+
+                while let Some(dir_entry) = dir_entries.next_entry().await.map_err(|e| {
+                    MindError::MindLoad(format!("Failed to read mind directory entry: {}", e))
+                })? {
                     let path = dir_entry.path();
-                    if path.extension().and_then(|ext| ext.to_str()) == Some("json") &&
-                       path.file_name().and_then(|name| name.to_str()).map_or(false, |name| name.ends_with(".mind.json")) {
+                    if path.extension().and_then(|ext| ext.to_str()) == Some("json")
+                        && path
+                            .file_name()
+                            .and_then(|name| name.to_str())
+                            .map_or(false, |name| name.ends_with(".mind.json"))
+                    {
                         mind_manifest_path = Some(path);
                         break;
                     }
@@ -376,7 +442,8 @@ impl LazyMindLoader {
 
         let mind = MindStruct::load_from_file(&manifest_path).await?;
         let arc_mind = Arc::new(mind);
-        self.loaded_minds.insert(mind_name.to_string(), arc_mind.clone());
+        self.loaded_minds
+            .insert(mind_name.to_string(), arc_mind.clone());
         Ok(arc_mind)
     }
 }
@@ -384,9 +451,9 @@ impl LazyMindLoader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
     use std::fs;
     use std::sync::Arc;
+    use tempfile::tempdir;
     use tokio::task;
 
     fn create_valid_mind_manifest_json(name: &str) -> String {
@@ -505,7 +572,9 @@ mod tests {
         let manifest_content = create_valid_mind_manifest_json(mind_name);
         fs::write(&manifest_path, manifest_content).unwrap();
 
-        let loader = Arc::new(tokio::sync::Mutex::new(LazyMindLoader::new(temp_dir.path())));
+        let loader = Arc::new(tokio::sync::Mutex::new(LazyMindLoader::new(
+            temp_dir.path(),
+        )));
 
         let mut handles = Vec::new();
 

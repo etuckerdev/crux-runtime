@@ -9,11 +9,11 @@ pub type CruxError = MindError;
 
 // Helper functions for creating MindError instances with runtime-specific context
 pub fn mind_load(msg: impl Into<String>) -> MindError {
-MindError::MindLoad(msg.into())
+    MindError::MindLoad(msg.into())
 }
 
 pub fn cog_resolution(msg: impl Into<String>) -> MindError {
-MindError::CogResolution(msg.into())
+    MindError::CogResolution(msg.into())
 }
 
 pub fn model_load(msg: impl Into<String>) -> MindError {
@@ -37,7 +37,7 @@ pub fn memory(msg: impl Into<String>) -> MindError {
 }
 
 pub fn schema_validation(msg: impl Into<String>) -> MindError {
-MindError::SchemaValidation(msg.into())
+    MindError::SchemaValidation(msg.into())
 }
 
 pub fn permission(msg: impl Into<String>) -> MindError {
@@ -49,7 +49,10 @@ pub fn resource_limit(msg: impl Into<String>) -> MindError {
 }
 
 pub fn timeout(timeout_ms: u64) -> MindError {
-    MindError::Unexpected(format!("Timeout error: operation took longer than {}ms", timeout_ms))
+    MindError::Unexpected(format!(
+        "Timeout error: operation took longer than {}ms",
+        timeout_ms
+    ))
 }
 
 pub fn config(msg: impl Into<String>) -> MindError {
@@ -86,42 +89,21 @@ mod tests {
 
     #[test]
     fn test_error_messages() {
-        assert_eq!(
-            mind_load("test").to_string(),
-            "Mind loading error: test"
-        );
+        assert_eq!(mind_load("test").to_string(), "Mind loading error: test");
         assert_eq!(
             cog_resolution("test").to_string(),
             "Cog resolution error: test"
         );
-        assert_eq!(
-            model_load("test").to_string(),
-            "Model loading error: test"
-        );
-        assert_eq!(
-            execution("test").to_string(),
-            "Execution error: test"
-        );
-        assert_eq!(
-            pipeline("test").to_string(),
-            "Pipeline error: test"
-        );
-        assert_eq!(
-            topology("test").to_string(),
-            "Topology error: test"
-        );
-        assert_eq!(
-            memory("test").to_string(),
-            "Memory backend error: test"
-        );
+        assert_eq!(model_load("test").to_string(), "Model loading error: test");
+        assert_eq!(execution("test").to_string(), "Execution error: test");
+        assert_eq!(pipeline("test").to_string(), "Pipeline error: test");
+        assert_eq!(topology("test").to_string(), "Topology error: test");
+        assert_eq!(memory("test").to_string(), "Memory backend error: test");
         assert_eq!(
             schema_validation("test").to_string(),
             "Schema validation error: test"
         );
-        assert_eq!(
-            permission("test").to_string(),
-            "Permission denied: test"
-        );
+        assert_eq!(permission("test").to_string(), "Permission denied: test");
         assert_eq!(
             resource_limit("test").to_string(),
             "Resource limit exceeded: test"
@@ -130,13 +112,7 @@ mod tests {
             timeout(100).to_string(),
             "Timeout error: operation took longer than 100ms"
         );
-        assert_eq!(
-            config("test").to_string(),
-            "Configuration error: test"
-        );
-        assert_eq!(
-            internal("test").to_string(),
-            "Internal error: test"
-        );
+        assert_eq!(config("test").to_string(), "Configuration error: test");
+        assert_eq!(internal("test").to_string(), "Internal error: test");
     }
 }

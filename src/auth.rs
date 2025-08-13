@@ -59,7 +59,11 @@ mod tests {
     fn test_is_authenticated_rate_limiting() {
         let auth = Auth::new();
         for i in 0..100 {
-            assert!(auth.is_authenticated("rate_limited_token"), "Request {} should be allowed", i + 1);
+            assert!(
+                auth.is_authenticated("rate_limited_token"),
+                "Request {} should be allowed",
+                i + 1
+            );
         }
         // The 101st request should be denied.
         assert!(!auth.is_authenticated("rate_limited_token"));
@@ -110,7 +114,15 @@ mod tests {
         }
 
         // All 100 requests should have been allowed.
-        assert_eq!(auth.tokens.lock().unwrap().get("concurrent_token").unwrap().1, 100);
+        assert_eq!(
+            auth.tokens
+                .lock()
+                .unwrap()
+                .get("concurrent_token")
+                .unwrap()
+                .1,
+            100
+        );
         // The next request should be denied.
         assert!(!auth.is_authenticated("concurrent_token"));
     }

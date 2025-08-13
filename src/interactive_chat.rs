@@ -1,11 +1,13 @@
 use anyhow::Result;
-use crux_core::minds::tools::manifold::{TorusMind, KleinMind, MobiusMind, HyperbolicMind, SphereMind};
-use crux_core::minds::local_chat_mind::LocalChatMind;
 use crux_core::minds::identity::enhanced_crux_identity_mind::CruxIdentityMind;
-use crux_core::minds::utility::hyperbolic_kb_mind::HyperbolicKnowledgeBaseMind;
+use crux_core::minds::local_chat_mind::LocalChatMind;
 use crux_core::minds::templates::traits::{Mind, MindContext};
-use std::io::{self, Write};
+use crux_core::minds::tools::manifold::{
+    HyperbolicMind, KleinMind, MobiusMind, SphereMind, TorusMind,
+};
+use crux_core::minds::utility::hyperbolic_kb_mind::HyperbolicKnowledgeBaseMind;
 use serde::Serialize;
+use std::io::{self, Write};
 use std::sync::Arc;
 
 /// Interactive chat interface that intelligently selects manifold minds
@@ -58,7 +60,7 @@ impl InteractiveChatInterface {
         loop {
             print!("You: ");
             io::stdout().flush()?;
-            
+
             let mut input = String::new();
             io::stdin().read_line(&mut input)?;
             let input = input.trim();
@@ -67,21 +69,28 @@ impl InteractiveChatInterface {
                 "/exit" | "/quit" => {
                     println!("\nThanks for chatting! Goodbye! 👋");
                     break;
-                },
+                }
                 "/help" => {
                     self.show_help();
-                },
+                }
                 "/debug" => {
                     self.debug_mode = !self.debug_mode;
-                    println!("🔧 Debug mode: {}", if self.debug_mode { "ON - will show manifold reasoning" } else { "OFF - natural responses only" });
-                },
+                    println!(
+                        "🔧 Debug mode: {}",
+                        if self.debug_mode {
+                            "ON - will show manifold reasoning"
+                        } else {
+                            "OFF - natural responses only"
+                        }
+                    );
+                }
                 "/history" => {
                     self.show_conversation_history();
-                },
+                }
                 "/clear" => {
                     self.conversation_history.clear();
                     println!("🧹 Conversation cleared!");
-                },
+                }
                 "" => continue,
                 _ => {
                     if let Err(e) = self.process_user_input(input).await {
@@ -108,9 +117,11 @@ impl InteractiveChatInterface {
 
         // Analyze input to select appropriate manifold
         let selected_manifold = self.select_optimal_manifold(input);
-        
+
         // Generate response using selected manifold
-        let (response, reasoning_trace) = self.generate_natural_response(input, &selected_manifold).await?;
+        let (response, reasoning_trace) = self
+            .generate_natural_response(input, &selected_manifold)
+            .await?;
 
         // Add assistant response to history
         let assistant_message = ChatMessage {
@@ -123,11 +134,15 @@ impl InteractiveChatInterface {
 
         // Display response
         print!("CRUX: {}", response);
-        
+
         // Show debug info if enabled
         if self.debug_mode {
             println!("\n🔧 Debug Info:");
-            println!("   🎯 Manifold: {} {}", self.get_manifold_emoji(&selected_manifold), selected_manifold);
+            println!(
+                "   🎯 Manifold: {} {}",
+                self.get_manifold_emoji(&selected_manifold),
+                selected_manifold
+            );
             println!("   📐 Reasoning: {}", reasoning_trace);
         }
 
@@ -137,46 +152,68 @@ impl InteractiveChatInterface {
     /// Intelligently select the optimal manifold based on input analysis
     pub fn select_optimal_manifold(&self, input: &str) -> String {
         let input_lower = input.to_lowercase();
-        
+
         // Paradox, contradiction, or impossible scenarios -> Klein
-        if input_lower.contains("paradox") || input_lower.contains("contradiction") || 
-           input_lower.contains("impossible") || input_lower.contains("conflict") {
+        if input_lower.contains("paradox")
+            || input_lower.contains("contradiction")
+            || input_lower.contains("impossible")
+            || input_lower.contains("conflict")
+        {
             return "Klein".to_string();
         }
-        
+
         // Transformation, perspective, or duality -> Möbius
-        if input_lower.contains("transform") || input_lower.contains("perspective") || 
-           input_lower.contains("flip") || input_lower.contains("dual") {
+        if input_lower.contains("transform")
+            || input_lower.contains("perspective")
+            || input_lower.contains("flip")
+            || input_lower.contains("dual")
+        {
             return "Mobius".to_string();
         }
-        
+
         // Creative, brainstorm, or exploration -> Hyperbolic
-        if input_lower.contains("creative") || input_lower.contains("brainstorm") || 
-           input_lower.contains("explore") || input_lower.contains("innovate") {
+        if input_lower.contains("creative")
+            || input_lower.contains("brainstorm")
+            || input_lower.contains("explore")
+            || input_lower.contains("innovate")
+        {
             return "Hyperbolic".to_string();
         }
-        
+
         // Periodic, cycle, or optimization -> Torus
-        if input_lower.contains("repeat") || input_lower.contains("cycle") || 
-           input_lower.contains("pattern") || input_lower.contains("optimize") {
+        if input_lower.contains("repeat")
+            || input_lower.contains("cycle")
+            || input_lower.contains("pattern")
+            || input_lower.contains("optimize")
+        {
             return "Torus".to_string();
         }
-        
+
         // Global, balanced, or comprehensive -> Sphere
-        if input_lower.contains("global") || input_lower.contains("overall") || 
-           input_lower.contains("balanced") || input_lower.contains("comprehensive") {
+        if input_lower.contains("global")
+            || input_lower.contains("overall")
+            || input_lower.contains("balanced")
+            || input_lower.contains("comprehensive")
+        {
             return "Sphere".to_string();
         }
-        
+
         // Default to Sphere for general queries
         "Sphere".to_string()
     }
 
     /// Generate natural response using the selected manifold mind with CRUX identity
-    pub async fn generate_natural_response(&self, input: &str, manifold: &str) -> Result<(String, String)> {
+    pub async fn generate_natural_response(
+        &self,
+        input: &str,
+        manifold: &str,
+    ) -> Result<(String, String)> {
         // Create dynamic manifold-enhanced prompt using CRUX identity and crystalline knowledge
-        let enhanced_prompt = self.identity_mind.generate_dynamic_manifold_prompt(input, manifold).await?;
-        
+        let enhanced_prompt = self
+            .identity_mind
+            .generate_dynamic_manifold_prompt(input, manifold)
+            .await?;
+
         // Call the local LLM with the enhanced prompt
         let context = MindContext {
             input: serde_json::json!({"prompt": enhanced_prompt}).to_string(),
@@ -188,7 +225,7 @@ impl InteractiveChatInterface {
         };
 
         let result = self.local_chat_mind.run(context).await?;
-        
+
         // Extract the response from MindOutput
         let response = match result {
             crux_core::minds::templates::traits::MindOutput::Text(text) => {
@@ -224,11 +261,11 @@ impl InteractiveChatInterface {
     fn get_manifold_emoji(&self, manifold: &str) -> &str {
         match manifold {
             "Torus" => "🍩",
-            "Klein" => "🔄", 
+            "Klein" => "🔄",
             "Mobius" => "🌀",
             "Hyperbolic" => "📈",
             "Sphere" => "🌍",
-            _ => "🧠"
+            _ => "🧠",
         }
     }
 
@@ -248,31 +285,47 @@ impl InteractiveChatInterface {
         println!("  📈 Innovative & exploratory thinking");
         println!("  🌍 Balanced & comprehensive analysis");
         println!("");
-        println!("Just start our conversation naturally - I'll engage as your research collaborator! 🚀");
+        println!(
+            "Just start our conversation naturally - I'll engage as your research collaborator! 🚀"
+        );
     }
 
     /// Show conversation history with manifold information
     fn show_conversation_history(&self) {
         println!("📜 Conversation History:");
         println!("═════════════════════");
-        
+
         if self.conversation_history.is_empty() {
             println!("No conversation history yet.");
             return;
         }
 
         for (i, message) in self.conversation_history.iter().enumerate() {
-            let role_emoji = if message.role == "user" { "👤" } else { "🤖" };
-            println!("{}. {} {}: {}", i + 1, role_emoji, message.role, message.content);
-            
+            let role_emoji = if message.role == "user" {
+                "👤"
+            } else {
+                "🤖"
+            };
+            println!(
+                "{}. {} {}: {}",
+                i + 1,
+                role_emoji,
+                message.role,
+                message.content
+            );
+
             if let Some(manifold) = &message.manifold_used {
-                println!("   🎯 Manifold: {} {}", self.get_manifold_emoji(manifold), manifold);
+                println!(
+                    "   🎯 Manifold: {} {}",
+                    self.get_manifold_emoji(manifold),
+                    manifold
+                );
             }
-            
+
             if let Some(trace) = &message.reasoning_trace {
                 println!("   📐 Reasoning: {}", trace);
             }
-            
+
             println!();
         }
     }

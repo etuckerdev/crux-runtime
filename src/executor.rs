@@ -1,14 +1,14 @@
 //! Executor module - Handles mind execution with topology awareness
-use uuid::Uuid;
-use std::collections::HashMap;
 use chrono::{DateTime, Utc};
+use libloading::{Library, Symbol};
+use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
-use libloading::{Library, Symbol};
+use uuid::Uuid;
 /* Removed unused import */
 use crate::error::Result;
 use crate::mind::MindStruct;
-use crate::topology::{TopologyContext, Topology};
+use crate::topology::{Topology, TopologyContext};
 
 /// Execution context for a mind
 #[derive(Debug)]
@@ -71,10 +71,17 @@ impl Executor {
         };
 
         // Get the dynamic library path from the manifest or use a default
-        let lib_filename = context.mind.manifest.dynamic_library.as_deref()
+        let lib_filename = context
+            .mind
+            .manifest
+            .dynamic_library
+            .as_deref()
             .unwrap_or("libsimple_narrative.so");
-        
-        let lib_path = context.mind.path.parent()
+
+        let lib_path = context
+            .mind
+            .path
+            .parent()
             .unwrap_or_else(|| std::path::Path::new("."))
             .join(lib_filename);
 
@@ -86,10 +93,13 @@ impl Executor {
                 Ok(lib) => {
                     // Load the function using the tool name from the manifest
                     let symbol_name = context.mind.manifest.tool.name.as_bytes();
-                    match lib.get::<Symbol<unsafe extern "C" fn(*const c_char) -> *mut c_char>>(symbol_name) {
+                    match lib.get::<Symbol<unsafe extern "C" fn(*const c_char) -> *mut c_char>>(
+                        symbol_name,
+                    ) {
                         Ok(generate_fn) => {
                             // Convert input to JSON string
-                            let input_json = serde_json::to_string(&context.input).unwrap_or_else(|_| "{}".to_string());
+                            let input_json = serde_json::to_string(&context.input)
+                                .unwrap_or_else(|_| "{}".to_string());
                             let input_c_string = CString::new(input_json).unwrap();
                             // Call the function
                             let result_ptr = generate_fn(input_c_string.as_ptr());
@@ -105,17 +115,17 @@ impl Executor {
                                 Err(e) => serde_json::json!({
                                     "error": format!("Failed to parse FFI result as JSON: {}", e),
                                     "raw_result": result_str
-                                })
+                                }),
                             }
-                        },
+                        }
                         Err(e) => serde_json::json!({
                             "error": format!("Failed to find symbol: {}", e)
-                        })
+                        }),
                     }
-                },
+                }
                 Err(e) => serde_json::json!({
                     "error": format!("Failed to load library: {}", e)
-                })
+                }),
             }
         };
 
@@ -143,7 +153,7 @@ impl Default for Executor {
 mod tests {
     use super::*;
     use crate::mind::{MindManifest, MindTool};
-    use crux_apis::Mind;
+
     use crate::topology::Topology;
     use tempfile::tempdir;
     fn create_test_mind(dir: &std::path::Path) -> crate::mind::MindStruct {
@@ -185,9 +195,6 @@ mod tests {
         let output_obj = result.output.as_object().unwrap();
         assert!(output_obj.contains_key("output"));
         let inner_output = output_obj.get("output").unwrap().as_object().unwrap();
-        assert_eq!(
-            inner_output.get("input").unwrap().as_str().unwrap(),
-            "test"
-        );
+        assert_eq!(inner_output.get("input").unwrap().as_str().unwrap(), "test");
     }
 }

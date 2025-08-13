@@ -85,9 +85,18 @@ mod tests {
 
     #[test]
     fn test_task_ordering() {
-        let task1 = Task { priority: 1, description: "a".to_string() };
-        let task2 = Task { priority: 5, description: "b".to_string() };
-        let task3 = Task { priority: 5, description: "c".to_string() };
+        let task1 = Task {
+            priority: 1,
+            description: "a".to_string(),
+        };
+        let task2 = Task {
+            priority: 5,
+            description: "b".to_string(),
+        };
+        let task3 = Task {
+            priority: 5,
+            description: "c".to_string(),
+        };
 
         assert!(task2 > task1);
         assert!(task1 < task2);

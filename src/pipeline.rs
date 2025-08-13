@@ -1,11 +1,10 @@
 use crux_apis::MindError;
 
+use crate::topology::Topology;
 /// Pipeline module - Handles pipeline configuration and execution
-
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
-use crate::topology::Topology;
 
 /// Pipeline configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -79,18 +78,23 @@ pub enum ExecutionStatus {
 impl Pipeline {
     /// Load pipeline from JSON string
     pub fn from_json(json: &str) -> Result<Self, MindError> {
-        serde_json::from_str(json)
-            .map_err(|e| crux_apis::MindError::PipelineError(format!("Failed to parse pipeline JSON: {}", e)))
+        serde_json::from_str(json).map_err(|e| {
+            crux_apis::MindError::PipelineError(format!("Failed to parse pipeline JSON: {}", e))
+        })
     }
 
     /// Validate pipeline configuration
     pub fn validate(&self) -> Result<(), MindError> {
         if self.name.is_empty() {
-            return Err(crux_apis::MindError::PipelineError("Pipeline name cannot be empty".to_string()));
+            return Err(crux_apis::MindError::PipelineError(
+                "Pipeline name cannot be empty".to_string(),
+            ));
         }
 
         if self.stages.is_empty() {
-            return Err(crux_apis::MindError::PipelineError("Pipeline must have at least one stage".to_string()));
+            return Err(crux_apis::MindError::PipelineError(
+                "Pipeline must have at least one stage".to_string(),
+            ));
         }
 
         // Check for stage dependency cycles

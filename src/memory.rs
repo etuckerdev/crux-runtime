@@ -1,12 +1,12 @@
 //! Memory module - Handles persistent storage and context management with manifold awareness
 
+use crate::error::memory;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
-use crate::error::memory;
 
-use crate::error::{Result};
+use crate::error::Result;
 
 // Conditional manifold imports
 #[cfg(feature = "manifold-engine")]
@@ -39,8 +39,8 @@ pub struct SledMemoryBackend {
 impl SledMemoryBackend {
     /// Create new Sled memory backend
     pub fn new<P: AsRef<Path>>(path: P) -> Result<Self> {
-        let db = sled::open(path)
-            .map_err(|e| memory(format!("Failed to open Sled database: {e}")))?;
+        let db =
+            sled::open(path).map_err(|e| memory(format!("Failed to open Sled database: {e}")))?;
 
         Ok(Self { db })
     }
@@ -91,8 +91,7 @@ impl MemoryBackend for SledMemoryBackend {
         };
 
         for result in iter {
-            let (key, _) =
-                result.map_err(|e| memory(format!("Failed to scan database: {e}")))?;
+            let (key, _) = result.map_err(|e| memory(format!("Failed to scan database: {e}")))?;
 
             let key_str = String::from_utf8(key.to_vec())
                 .map_err(|e| memory(format!("Invalid UTF-8 key: {e}")))?;
@@ -104,9 +103,10 @@ impl MemoryBackend for SledMemoryBackend {
     }
 
     async fn exists(&self, key: &str) -> Result<bool> {
-        Ok(self.db.contains_key(key).map_err(|e| {
-            memory(format!("Failed to check key existence '{key}': {e}"))
-        })?)
+        Ok(self
+            .db
+            .contains_key(key)
+            .map_err(|e| memory(format!("Failed to check key existence '{key}': {e}")))?)
     }
 }
 

@@ -5,8 +5,8 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
-use crate::error::{CruxError, Result};
 use crate::cog::{Cog, CogType};
+use crate::error::{CruxError, Result};
 
 /// Handle to a loaded model
 #[derive(Debug, Clone)]
@@ -36,11 +36,15 @@ impl ModelManager {
             return Err(CruxError::Unexpected("Cog is not an LLM model".to_string()));
         }
 
-        let model_path = cog.get_model_path()
+        let model_path = cog
+            .get_model_path()
             .ok_or_else(|| CruxError::Unexpected("No model path found in cog".to_string()))?;
 
         if !model_path.exists() {
-            return Err(CruxError::Unexpected(format!("Model file not found: {}", model_path.display())));
+            return Err(CruxError::Unexpected(format!(
+                "Model file not found: {}",
+                model_path.display()
+            )));
         }
 
         let handle = ModelHandle {
@@ -54,7 +58,11 @@ impl ModelManager {
         let mut loaded = self.loaded_models.write().await;
         loaded.insert(cog.manifest.name.clone(), handle.clone());
 
-        tracing::info!("Loaded model {} from {}", cog.manifest.name, model_path.display());
+        tracing::info!(
+            "Loaded model {} from {}",
+            cog.manifest.name,
+            model_path.display()
+        );
         Ok(handle)
     }
 
@@ -71,7 +79,10 @@ impl ModelManager {
             tracing::info!("Unloaded model {}", cog_name);
             Ok(())
         } else {
-            Err(CruxError::Unexpected(format!("Model {} not loaded", cog_name)))
+            Err(CruxError::Unexpected(format!(
+                "Model {} not loaded",
+                cog_name
+            )))
         }
     }
 

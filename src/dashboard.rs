@@ -50,6 +50,9 @@ mod tests {
         assert_eq!(data.len(), 2);
         assert_eq!(data.get("voice_1").unwrap().len(), 2);
         assert_eq!(data.get("voice_2").unwrap().len(), 1);
-        assert_eq!(data.get("voice_1").unwrap(), &vec![Duration::from_secs(1), Duration::from_secs(3)]);
+        assert_eq!(
+            data.get("voice_1").unwrap(),
+            &vec![Duration::from_secs(1), Duration::from_secs(3)]
+        );
     }
 }

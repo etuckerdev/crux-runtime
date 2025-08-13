@@ -3,12 +3,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::cog::CogRegistry;
 use crate::error::Result;
 use crate::mind::{MindRegistry, PluginType};
-use crate::cog::CogRegistry;
 use crate::model_manager::ModelManager;
 use crate::topology::TopologyRouter;
-use crux_apis::{Context, MindLoader, MemoryAccess, EmbeddingStore, Mind};
+use crux_apis::{Context, EmbeddingStore, MemoryAccess, Mind, MindLoader};
 use tokio::runtime::Handle;
 use tokio::sync::Mutex;
 
@@ -71,13 +71,19 @@ impl CruxRuntime {
 
         // Load minds
         if self.config.minds_path.exists() {
-            let count = self.mind_registry.load_from_directory(&self.config.minds_path).await?;
+            let count = self
+                .mind_registry
+                .load_from_directory(&self.config.minds_path)
+                .await?;
             tracing::info!("Loaded {} minds", count);
         }
 
         // Load cogs
         if self.config.cogs_path.exists() {
-            let count = self.cog_registry.load_from_directory(&self.config.cogs_path).await?;
+            let count = self
+                .cog_registry
+                .load_from_directory(&self.config.cogs_path)
+                .await?;
             tracing::info!("Loaded {} cogs", count);
         }
 
@@ -104,10 +110,7 @@ impl CruxRuntime {
         // Check cog integrity
         for cog in self.cog_registry.list() {
             if !cog.verify_hash() {
-                warnings.push(format!(
-                    "Cog '{}' has hash mismatch",
-                    cog.manifest.name
-                ));
+                warnings.push(format!("Cog '{}' has hash mismatch", cog.manifest.name));
             }
         }
 
@@ -115,12 +118,10 @@ impl CruxRuntime {
     }
 
     /// Execute a mind with proper Context integration
-    pub async fn execute_mind(
-        &self,
-        mind_name: &str,
-        input: &str,
-    ) -> Result<String> {
-        let mind = self.mind_registry.get(mind_name)
+    pub async fn execute_mind(&self, mind_name: &str, input: &str) -> Result<String> {
+        let mind = self
+            .mind_registry
+            .get(mind_name)
             .ok_or_else(|| crate::error::invalid_mind(format!("Mind '{}' not found", mind_name)))?;
 
         // Create proper Context for mind execution using core patterns
@@ -141,12 +142,15 @@ impl CruxRuntime {
         );
 
         // Set input using core Context pattern
-        context.set_input_string(input.to_string())
+        context
+            .set_input_string(input.to_string())
             .map_err(|e| crate::error::config(e.to_string()))?;
 
         // Execute the mind
         let mut mind_instance = mind.clone();
-        let result = mind_instance.run(&mut context).await
+        let result = mind_instance
+            .run(&mut context)
+            .await
             .map_err(|e| crate::error::execution(e.to_string()))?;
 
         // Extract output from MindOutput following core patterns
@@ -203,17 +207,26 @@ impl CruxRuntime {
         }
         #[async_trait::async_trait]
         impl MindLoader<PluginType> for SimpleMindLoader {
-            async fn load_mind(&self, mind_name: &str) -> crux_apis::MindResult<Arc<dyn Mind<PluginType>>> {
+            async fn load_mind(
+                &self,
+                mind_name: &str,
+            ) -> crux_apis::MindResult<Arc<dyn Mind<PluginType>>> {
                 match self.registry.get(mind_name) {
                     Some(mind) => Ok(Arc::new(mind.clone())),
                     None => Err(crux_apis::MindError::MindNotFound(mind_name.to_string())),
                 }
             }
             async fn load_manifest_from_file(&self, _path: &str) -> Result<()> {
-                Err(crux_apis::MindError::Configuration("Not implemented".to_string()))
+                Err(crux_apis::MindError::Configuration(
+                    "Not implemented".to_string(),
+                ))
             }
             fn get_available_minds(&self) -> Vec<String> {
-                self.registry.list().into_iter().map(|m| m.manifest.name.clone()).collect()
+                self.registry
+                    .list()
+                    .into_iter()
+                    .map(|m| m.manifest.name.clone())
+                    .collect()
             }
         }
         SimpleMindLoader::new(self.mind_registry.clone())
@@ -225,7 +238,11 @@ impl CruxRuntime {
         struct SimpleEmbeddingStore;
         #[async_trait::async_trait]
         impl EmbeddingStore for SimpleEmbeddingStore {
-            async fn store_embedding(&mut self, _key: String, _embedding: Vec<f32>) -> anyhow::Result<()> {
+            async fn store_embedding(
+                &mut self,
+                _key: String,
+                _embedding: Vec<f32>,
+            ) -> anyhow::Result<()> {
                 Ok(())
             }
             async fn get_embedding(&self, _key: &str) -> anyhow::Result<Option<Vec<f32>>> {
@@ -251,8 +268,8 @@ impl Default for CruxRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mind::{MindManifest, MindTool};
     use crate::cog::{CogManifest, CogType, ResourceRequirements};
+    use crate::mind::{MindManifest, MindTool};
     use crate::topology::Topology;
     use std::collections::HashMap;
     use std::fs::{self, File};
